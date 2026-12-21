@@ -34,6 +34,9 @@ probe -retries 2 -retry-wait 500ms https://example.com/healthz
 
 # Expect a specific status code and output JSON
 probe -expect 204 -json https://example.com/healthz
+
+# Send custom headers
+probe -header "Authorization: Bearer token" -header "X-Env: prod" https://example.com/healthz
 ```
 
 Flags:
@@ -45,6 +48,7 @@ Flags:
 - `-retry-wait <duration>`: wait duration between retries (default `250ms`)
 - `-expect <code>`: expected HTTP status code (default: any `2xx` or `3xx`)
 - `-user-agent <value>`: `User-Agent` header
+- `-header <Key: Value>`: custom HTTP header (repeatable)
 - `-json`: print output as a JSON array
 - `-version`: print version
 

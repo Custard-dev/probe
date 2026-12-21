@@ -202,6 +202,43 @@ func TestCheckAllInvalidURLs(t *testing.T) {
 	}
 }
 
+func TestCheckAllHeaders(t *testing.T) {
+	var gotAuth, gotUA string
+	var gotTags []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = r.Header.Get("Authorization")
+		gotUA = r.Header.Get("User-Agent")
+		gotTags = r.Header.Values("X-Tag")
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	headers := http.Header{}
+	headers.Add("Authorization", "Bearer token")
+	headers.Add("X-Tag", "a")
+	headers.Add("X-Tag", "b")
+	headers.Set("User-Agent", "custom-agent/1.0")
+
+	results := CheckAll(context.Background(), []string{srv.URL}, Config{
+		Timeout:   2 * time.Second,
+		UserAgent: "probe/dev",
+		Headers:   headers,
+	})
+
+	if !results[0].OK {
+		t.Fatalf("expected OK, got %q", results[0].Error)
+	}
+	if gotAuth != "Bearer token" {
+		t.Errorf("Authorization = %q, want %q", gotAuth, "Bearer token")
+	}
+	if gotUA != "custom-agent/1.0" {
+		t.Errorf("User-Agent = %q, want %q", gotUA, "custom-agent/1.0")
+	}
+	if len(gotTags) != 2 || gotTags[0] != "a" || gotTags[1] != "b" {
+		t.Errorf("X-Tag = %v, want [a b]", gotTags)
+	}
+}
+
 func TestRunCLI(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/ok" {
@@ -258,9 +295,29 @@ func TestRunCLI(t *testing.T) {
 		}
 	})
 
+	t.Run("custom headers", func(t *testing.T) {
+		var gotHeader string
+		hsrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			gotHeader = r.Header.Get("X-Env")
+			w.WriteHeader(http.StatusOK)
+		}))
+		defer hsrv.Close()
+
+		var out, errBuf bytes.Buffer
+		code := run(context.Background(), []string{"-header", "X-Env: staging", hsrv.URL}, nil, &out, &errBuf)
+		if code != 0 {
+			t.Fatalf("code = %d, want 0 (stderr=%q)", code, errBuf.String())
+		}
+		if gotHeader != "staging" {
+			t.Errorf("X-Env = %q, want %q", gotHeader, "staging")
+		}
+	})
+
 	t.Run("invalid flags exit code 2", func(t *testing.T) {
 		cases := [][]string{
 			{"-method", " ", srv.URL + "/ok"},
+			{"-header", "missing-colon", srv.URL + "/ok"},
+			{"-header", ": value", srv.URL + "/ok"},
 			{"-timeout", "0s", srv.URL + "/ok"},
 			{"-concurrency", "0", srv.URL + "/ok"},
 			{"-retries", "-1", srv.URL + "/ok"},

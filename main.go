@@ -17,6 +17,26 @@ import (
 
 var version = "dev"
 
+type headerFlags http.Header
+
+func (h *headerFlags) String() string { return "" }
+
+func (h *headerFlags) Set(raw string) error {
+	name, value, ok := strings.Cut(raw, ":")
+	if !ok {
+		return fmt.Errorf("invalid header %q (expected Key: Value)", raw)
+	}
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return fmt.Errorf("invalid header %q (empty name)", raw)
+	}
+	if *h == nil {
+		*h = make(headerFlags)
+	}
+	http.Header(*h).Add(name, strings.TrimSpace(value))
+	return nil
+}
+
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
@@ -34,6 +54,8 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	retryWait := fs.Duration("retry-wait", defaultRetryWait, "wait duration between retries")
 	expect := fs.Int("expect", 0, "expected HTTP status code (default: any 2xx or 3xx)")
 	userAgent := fs.String("user-agent", "probe/"+version, "User-Agent header")
+	var headers headerFlags
+	fs.Var(&headers, "header", "custom HTTP header as 'Key: Value' (repeatable)")
 	asJSON := fs.Bool("json", false, "print output as a JSON array")
 	showVersion := fs.Bool("version", false, "print version")
 
@@ -84,6 +106,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		RetryWait:    *retryWait,
 		ExpectStatus: *expect,
 		UserAgent:    *userAgent,
+		Headers:      http.Header(headers),
 	}
 
 	results := CheckAll(ctx, urls, cfg)

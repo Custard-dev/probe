@@ -26,6 +26,7 @@ type Config struct {
 	RetryWait    time.Duration
 	ExpectStatus int
 	UserAgent    string
+	Headers      http.Header
 	Client       *http.Client
 }
 
@@ -173,7 +174,10 @@ func doRequest(ctx context.Context, target string, cfg Config) (int, time.Durati
 	if err != nil {
 		return 0, 0, err
 	}
-	if cfg.UserAgent != "" {
+	if cfg.Headers != nil {
+		req.Header = cfg.Headers.Clone()
+	}
+	if cfg.UserAgent != "" && req.Header.Get("User-Agent") == "" {
 		req.Header.Set("User-Agent", cfg.UserAgent)
 	}
 
