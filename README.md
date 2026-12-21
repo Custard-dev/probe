@@ -1,5 +1,7 @@
 # probe
 
+[![CI](https://github.com/Custard-dev/probe/actions/workflows/ci.yml/badge.svg)](https://github.com/Custard-dev/probe/actions/workflows/ci.yml)
+
 Check HTTP/HTTPS endpoints concurrently from arguments or stdin.
 
 ## Install
@@ -7,6 +9,8 @@ Check HTTP/HTTPS endpoints concurrently from arguments or stdin.
 ```powershell
 go install github.com/Custard-dev/probe@latest
 ```
+
+Prebuilt binaries are on [Releases](https://github.com/Custard-dev/probe/releases).
 
 Or build from source:
 
